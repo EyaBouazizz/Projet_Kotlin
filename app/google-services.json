@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "446360045282",
+    "project_id": "projectkotlin-1826e",
+    "storage_bucket": "projectkotlin-1826e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:446360045282:android:917d7d2c3b80ea3528c0bb",
+        "android_client_info": {
+          "package_name": "com.eya.smartshop"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyClbA9p9X-qiNslIaRzkboIuMaXKZqBNGA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
