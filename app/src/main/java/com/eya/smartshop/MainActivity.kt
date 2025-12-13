@@ -14,14 +14,27 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.eya.smartshop.ui.theme.SmartShopTheme
 import com.eya.smartshop.auth.LoginScreen
 
+import androidx.compose.runtime.*
+import com.eya.smartshop.product.ProductScreen
+import com.google.firebase.auth.FirebaseAuth
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             SmartShopTheme {
+                var isLoggedIn by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser != null) }
+
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    LoginScreen(modifier = Modifier.padding(innerPadding))
+                    if (isLoggedIn) {
+                        ProductScreen(modifier = Modifier.padding(innerPadding))
+                    } else {
+                        LoginScreen(
+                            modifier = Modifier.padding(innerPadding),
+                            onLoginSuccess = { isLoggedIn = true }
+                        )
+                    }
                 }
             }
         }

@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun LoginScreen(modifier: Modifier = Modifier) {
+fun LoginScreen(modifier: Modifier = Modifier, onLoginSuccess: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var isPasswordVisible by remember { mutableStateOf(false) }
@@ -190,6 +190,7 @@ fun LoginScreen(modifier: Modifier = Modifier) {
                                     .addOnCompleteListener { task ->
                                         if (task.isSuccessful) {
                                             successMessage = "Login successful!"
+                                            onLoginSuccess()
                                         } else {
                                             errorMessage = task.exception?.localizedMessage ?: "Login failed"
                                         }
@@ -199,6 +200,7 @@ fun LoginScreen(modifier: Modifier = Modifier) {
                                     .addOnCompleteListener { task ->
                                         if (task.isSuccessful) {
                                             successMessage = "Account created successfully!"
+                                            onLoginSuccess()
                                         } else {
                                             errorMessage = task.exception?.localizedMessage ?: "Sign up failed"
                                         }
@@ -248,6 +250,6 @@ fun LoginScreen(modifier: Modifier = Modifier) {
 @Composable
 fun LoginScreenPreview() {
     MaterialTheme {
-        LoginScreen()
+        LoginScreen(onLoginSuccess = {})
     }
 }
