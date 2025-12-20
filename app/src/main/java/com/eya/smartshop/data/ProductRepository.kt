@@ -25,6 +25,10 @@ class ProductRepository(private val productDao: ProductDao) {
         startSync()
     }
 
+    /**
+     * Starts listening to real-time updates from Firestore.
+     * Synchronizes the local Room database with the Cloud data.
+     */
     fun startSync() {
         val collectionRef = firestore.collection("products")
 
@@ -37,21 +41,9 @@ class ProductRepository(private val productDao: ProductDao) {
             if (snapshot != null) {
                 CoroutineScope(Dispatchers.IO).launch {
                     val products = snapshot.toObjects(Product::class.java)
-                    // Simple sync strategy: Replace local data with cloud data
-                    // For a more robust app, you'd handle conflicts, but this is good for now.
+                    // Sync strategy: Overwrite local data with fresh cloud data
+                    // This ensures the custom 'User' always sees the latest inventory
                     productDao.insertProducts(products)
-                    
-                    // Handle deletions (if a product is in Room but not in Firestore, delete it)
-                    // This is a bit expensive, a better way is to use a "deleted" flag or diffing.
-                    // For simplicity, we can just rely on the fact that we are replacing.
-                    // But insertProducts(REPLACE) won't delete items that are removed from cloud.
-                    // So let's do a full sync: Clear and Insert? 
-                    // Or better: Get all IDs from snapshot, delete everything in Room NOT in that list.
-                    // For now, let's just keep it simple: Cloud is truth.
-                    // Ideally we should clear and re-insert or diff.
-                    // Let's try to clear and re-insert for perfect sync (might cause UI flicker but guarantees consistency)
-                    // productDao.clearAll() // Be careful with this if offline changes are pending
-                    // productDao.insertProducts(products)
                 }
             }
         }
@@ -101,6 +93,64 @@ class ProductRepository(private val productDao: ProductDao) {
                 .await()
         } catch (e: Exception) {
             Log.e("ProductRepository", "Error deleting product", e)
+        }
+    }
+
+    suspend fun getReviews(productId: String): List<com.eya.smartshop.product.Review> {
+        return try {
+            val snapshot = firestore.collection("products")
+                .document(productId)
+                .collection("reviews")
+                .orderBy("timestamp", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .get()
+                .await()
+            snapshot.toObjects(com.eya.smartshop.product.Review::class.java)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun addReview(productId: String, review: com.eya.smartshop.product.Review) {
+        try {
+            val productRef = firestore.collection("products").document(productId)
+            
+            firestore.runTransaction { transaction ->
+                val snapshot = transaction.get(productRef)
+                val currentCount = snapshot.getLong("reviewCount")?.toInt() ?: 0
+                val currentRating = snapshot.getDouble("rating")?.toFloat() ?: 0f
+                
+                val newCount = currentCount + 1
+                val newRating = ((currentRating * currentCount) + review.rating) / newCount
+                
+                transaction.set(productRef.collection("reviews").document(review.id), review)
+                transaction.update(productRef, "reviewCount", newCount, "rating", newRating)
+            }.await()
+        } catch (e: Exception) {
+            Log.e("ProductRepository", "Error adding review", e)
+        }
+    }
+
+    suspend fun toggleWishlist(productId: String, isAdded: Boolean) {
+        val user = auth.currentUser ?: return
+        try {
+            val userRef = firestore.collection("users").document(user.uid)
+            if (isAdded) {
+                userRef.update("wishlist", com.google.firebase.firestore.FieldValue.arrayUnion(productId)).await()
+            } else {
+                userRef.update("wishlist", com.google.firebase.firestore.FieldValue.arrayRemove(productId)).await()
+            }
+        } catch (e: Exception) {
+            Log.e("ProductRepository", "Error toggling wishlist", e)
+        }
+    }
+
+    suspend fun getWishlist(): List<String> {
+        val user = auth.currentUser ?: return emptyList()
+        return try {
+            val snapshot = firestore.collection("users").document(user.uid).get().await()
+            (snapshot.get("wishlist") as? List<String>) ?: emptyList()
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 }

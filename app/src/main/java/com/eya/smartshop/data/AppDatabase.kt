@@ -7,7 +7,11 @@ import androidx.room.RoomDatabase
 import com.eya.smartshop.product.Product
 import com.eya.smartshop.product.ProductDao
 
-@Database(entities = [Product::class], version = 1, exportSchema = false)
+/**
+ * The Room Database for the app.
+ * Stores [Product] entities locally.
+ */
+@Database(entities = [Product::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun productDao(): ProductDao
 
@@ -21,7 +25,9 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "smartshop_database"
-                ).build()
+                )
+                .fallbackToDestructiveMigration()
+                .build()
                 INSTANCE = instance
                 instance
             }

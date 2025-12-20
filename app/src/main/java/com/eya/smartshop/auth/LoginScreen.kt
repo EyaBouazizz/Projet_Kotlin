@@ -28,8 +28,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun LoginScreen(modifier: Modifier = Modifier, onLoginSuccess: () -> Unit) {
+fun LoginScreen(modifier: Modifier = Modifier, onLoginSuccess: (String) -> Unit) {
     var email by remember { mutableStateOf("") }
+// ...
+// ...
+@Preview(showBackground = true)
+@Composable
+fun LoginScreenPreview() {
+    MaterialTheme {
+        LoginScreen(onLoginSuccess = {})
+    }
+}
     var password by remember { mutableStateOf("") }
     var isPasswordVisible by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -176,6 +185,21 @@ fun LoginScreen(modifier: Modifier = Modifier, onLoginSuccess: () -> Unit) {
                     )
                 }
 
+                // Admin Toggle (Sign Up Mode)
+                var isAdmin by remember { mutableStateOf(false) }
+
+                if (!isLoginMode) {
+                   Row(verticalAlignment = Alignment.CenterVertically) {
+                       Checkbox(
+                           checked = isAdmin,
+                           onCheckedChange = { isAdmin = it },
+                           colors = CheckboxDefaults.colors(checkedColor = primaryColor)
+                       )
+                       Text("Register as Admin", color = Color.Gray)
+                   }
+                   Spacer(modifier = Modifier.height(16.dp))
+                }
+
                 // Login/Sign Up Button
                 Button(
                     onClick = {
@@ -189,8 +213,21 @@ fun LoginScreen(modifier: Modifier = Modifier, onLoginSuccess: () -> Unit) {
                                 auth.signInWithEmailAndPassword(email, password)
                                     .addOnCompleteListener { task ->
                                         if (task.isSuccessful) {
-                                            successMessage = "Login successful!"
-                                            onLoginSuccess()
+                                            val uid = task.result?.user?.uid
+                                            if (uid != null) {
+                                                com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                                    .collection("users").document(uid).get()
+                                                    .addOnSuccessListener { document ->
+                                                        val role = document.getString("role") ?: "user"
+                                                        successMessage = "Login successful!"
+                                                        onLoginSuccess(role)
+                                                    }
+                                                    .addOnFailureListener {
+                                                        // Fallback for old users or errors
+                                                        successMessage = "Login successful!"
+                                                        onLoginSuccess("user")
+                                                    }
+                                            }
                                         } else {
                                             errorMessage = task.exception?.localizedMessage ?: "Login failed"
                                         }
@@ -199,8 +236,22 @@ fun LoginScreen(modifier: Modifier = Modifier, onLoginSuccess: () -> Unit) {
                                 auth.createUserWithEmailAndPassword(email, password)
                                     .addOnCompleteListener { task ->
                                         if (task.isSuccessful) {
-                                            successMessage = "Account created successfully!"
-                                            onLoginSuccess()
+                                            val uid = task.result?.user?.uid
+                                            if (uid != null) {
+                                                val role = if (isAdmin) "admin" else "user"
+                                                val user = hashMapOf(
+                                                    "id" to uid,
+                                                    "email" to email,
+                                                    "role" to role
+                                                )
+                                                
+                                                com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                                    .collection("users").document(uid).set(user)
+                                                    .addOnSuccessListener {
+                                                        successMessage = "Account created successfully!"
+                                                        onLoginSuccess(role)
+                                                    }
+                                            }
                                         } else {
                                             errorMessage = task.exception?.localizedMessage ?: "Sign up failed"
                                         }
